@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Recall — test yourself on your own notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;450;500;600&family=Spline+Sans+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#EEF1F6;
+    --surface:#FFFFFF;
+    --ink:#171A24;
+    --ink-soft:#565C6B;
+    --ink-faint:#8A90A0;
+    --line:#DDE2EC;
+    --line-strong:#C7CEDC;
+    --primary:#35348A;
+    --primary-hover:#2A2975;
+    --primary-ink:#FFFFFF;
+    --good:#2E7D5B;
+    --good-bg:#E6F2EC;
+    --warn:#B7791F;
+    --warn-bg:#FBF1DC;
+    --bad:#C0503C;
+    --bad-bg:#F7E7E2;
+    --mark:#FCE38A;
+    --display:'Bricolage Grotesque',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'Spline Sans Mono',ui-monospace,monospace;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(23,26,36,.04),0 8px 24px rgba(23,26,36,.06);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    font-size:16px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  .wrap{max-width:720px;margin:0 auto;padding:40px 24px 80px}
+
+  .mast{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:36px}
+  .brand{display:flex;align-items:baseline;gap:12px}
+  .logo{font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;color:var(--ink)}
+  .logo b{background:linear-gradient(transparent 62%, var(--mark) 62% 92%, transparent 92%);padding:0 2px}
+  .tag{font-family:var(--mono);font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.12em}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px}
+  .card + .card{margin-top:18px}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);margin:0 0 10px}
+  h1.lede{font-family:var(--display);font-weight:700;font-size:30px;line-height:1.12;letter-spacing:-.02em;margin:0 0 10px}
+  .sub{color:var(--ink-soft);margin:0 0 22px;font-size:15px}
+
+  label.field{display:block;font-weight:600;font-size:13px;margin:0 0 8px;color:var(--ink)}
+
+  textarea{width:100%;min-height:220px;resize:vertical;font-family:var(--body);font-size:15px;line-height:1.6;color:var(--ink);background:#FBFCFE;border:1px solid var(--line-strong);border-radius:10px;padding:14px 16px}
+  textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(53,52,138,.14)}
+
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-top:18px}
+  .ctrl{flex:1;min-width:150px}
+  .ctrl small{display:block;font-weight:600;font-size:12px;color:var(--ink-soft);margin-bottom:6px}
+
+  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;background:#FBFCFE}
+  .seg button{font-family:var(--body);font-size:14px;font-weight:500;color:var(--ink-soft);background:transparent;border:0;padding:9px 14px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink)}
+  .seg button + button{border-left:1px solid var(--line-strong)}
+
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;align-items:center}
+
+  .btn{font-family:var(--body);font-weight:600;font-size:15px;border-radius:10px;padding:12px 20px;cursor:pointer;border:1px solid transparent;transition:background .12s ease,border-color .12s ease,transform .04s ease}
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--primary);color:var(--primary-ink)}
+  .btn-primary:hover{background:var(--primary-hover)}
+  .btn-primary:disabled{background:var(--line-strong);cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border-color:var(--line-strong)}
+  .btn-ghost:hover{color:var(--ink);border-color:var(--ink-faint)}
+  .btn-text{background:none;border:0;color:var(--primary);font-weight:600;cursor:pointer;padding:6px 2px;font-size:14px}
+  .btn-text:hover{text-decoration:underline}
+
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+
+  .hint{font-family:var(--mono);font-size:11px;color:var(--ink-faint);letter-spacing:.02em}
+
+  .progress{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+  .pbar{flex:1;height:6px;background:var(--line);border-radius:99px;overflow:hidden}
+  .pfill{height:100%;background:var(--primary);border-radius:99px;transition:width .35s ease}
+  .pcount{font-family:var(--mono);font-size:12px;color:var(--ink-soft);white-space:nowrap}
+
+  .question{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.25;letter-spacing:-.01em;margin:0 0 20px}
+
+  .verdict{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .badge{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:5px 11px;border-radius:99px}
+  .badge.good{background:var(--good-bg);color:var(--good)}
+  .badge.partial{background:var(--warn-bg);color:var(--warn)}
+  .badge.bad{background:var(--bad-bg);color:var(--bad)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--ink-soft)}
+
+  .fb{font-size:15px;color:var(--ink);margin:0 0 18px}
+
+  .block{margin-top:18px}
+  .block h4{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-faint);margin:0 0 10px}
+  ul.points{margin:0;padding:0;list-style:none}
+  ul.points li{position:relative;padding:4px 0 4px 22px;font-size:15px;color:var(--ink)}
+  ul.points li::before{content:"";position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:99px;background:var(--line-strong)}
+  ul.points.missed li{background:linear-gradient(transparent 58%, var(--mark) 58% 94%, transparent 94%);display:inline-block;margin:3px 0;padding:1px 4px}
+  ul.points.missed li::before{display:none}
+
+  details.model{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+  details.model summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink-soft);list-style:none}
+  details.model summary::-webkit-details-marker{display:none}
+  details.model summary::before{content:"▸ ";color:var(--ink-faint)}
+  details.model[open] summary::before{content:"▾ "}
+  details.model p{margin:10px 0 0;font-size:15px;color:var(--ink-soft)}
+
+  .yourans{background:#FBFCFE;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--ink-soft);margin-top:6px;white-space:pre-wrap}
+
+  .scorehero{text-align:center;padding:8px 0 6px}
+  .bignum{font-family:var(--display);font-weight:800;font-size:64px;line-height:1;letter-spacing:-.03em}
+  .bignum span{font-size:26px;color:var(--ink-faint)}
+  .scorelabel{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-soft);margin-top:8px}
+
+  .rlist{margin-top:22px;border-top:1px solid var(--line)}
+  .ritem{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
+  .ritem .q{flex:1;font-size:14px;color:var(--ink)}
+  .dot{width:9px;height:9px;border-radius:99px;margin-top:6px;flex:none}
+  .dot.good{background:var(--good)}
+  .dot.partial{background:var(--warn)}
+  .dot.bad{background:var(--bad)}
+
+  .load{display:flex;flex-direction:column;align-items:center;gap:16px;padding:36px 0;text-align:center}
+  .spin{width:34px;height:34px;border-radius:99px;border:3px solid var(--line);border-top-color:var(--primary);animation:spin 1s linear infinite}
+  .load p{margin:0;color:var(--ink-soft);font-size:14px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .err{background:var(--bad-bg);border:1px solid #EAC4BA;color:#8A3A2A;border-radius:10px;padding:14px 16px;font-size:14px;margin-top:16px}
+
+  .foot{margin-top:32px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--ink-faint);letter-spacing:.03em}
+
+  @media (max-width:520px){
+    .wrap{padding:28px 16px 60px}
+    h1.lede{font-size:25px}
+    .question{font-size:19px}
+    .bignum{font-size:52px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="mast">
+      <div class="brand"><div class="logo">Re<b>call</b></div></div>
+      <div class="tag">active recall · not re-reading</div>
+    </header>
+    <main id="app" aria-live="polite"></main>
+    <div class="foot">Recall — a student study tool · powered by Google Gemini</div>
+  </div>
+
+<script>
+/* ============================================================
+   Recall — active recall study tool (Netlify + Gemini build)
+   ------------------------------------------------------------
+   The AI never runs in this file. callAI() talks to a serverless
+   function at /.netlify/functions/ai, which holds the Gemini API
+   key server-side. The key is NEVER in this file, so it is safe
+   to deploy publicly.
+
+   Run this via `netlify dev` or the deployed Netlify URL — NOT by
+   double-clicking the file (file:// has no server for the function).
+   ============================================================ */
+
+const AI_ENDPOINT = "/.netlify/functions/ai";
+
+const state = {
+  screen: 'setup',
+  notes: '',
+  count: 5,
+  questions: [],
+  index: 0,
+  answers: {},
+  grades: {},
+  error: null,
+  retryPool: null,
+  gradeError: null,
+};
+
+const app = document.getElementById('app');
+
+/* ---------- AI seam: calls our serverless function ---------- */
+async function callAI(prompt, maxTokens, json, temperature){
+  const res = await fetch(AI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, maxTokens: maxTokens || 1024, json: !!json, temperature })
+  });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok){
+    throw new Error(data.error || ("AI request failed (status " + res.status + ")."));
+  }
+  return data.text || "";
+}
+
+/* Pull the first JSON value out of a reply, tolerating fences/prose. */
+function extractJSON(text){
+  let t = text.replace(/```json/gi, "").replace(/```/g, "").trim();
+  const firstArr = t.indexOf("["), firstObj = t.indexOf("{");
+  let start = -1, close = "]";
+  if(firstArr === -1){ start = firstObj; close = "}"; }
+  else if(firstObj === -1){ start = firstArr; }
+  else if(firstArr < firstObj){ start = firstArr; }
+  else { start = firstObj; close = "}"; }
+  if(start === -1) throw new Error("No JSON found.");
+  const end = t.lastIndexOf(close);
+  return JSON.parse(t.slice(start, end + 1));
+}
+
+/* ---------- AI tasks ---------- */
+async function generateQuestions(){
+  const prompt =
+`You are a study coach. From the notes below, write exactly ${state.count} active-recall questions that force the student to retrieve and explain ideas in their own words (no yes/no, no multiple-choice). Cover different parts of the material.
+
+Return ONLY valid JSON, no markdown, no preamble: an array of objects with this exact shape:
+[{"question":"...","keyPoints":["short point","short point"],"modelAnswer":"1-2 sentence ideal answer"}]
+
+Keep keyPoints to 2-4 short phrases each. Base everything strictly on the notes.
+
+NOTES:
+"""${state.notes}"""`;
+  const raw = await callAI(prompt, 8192, true, 0.7);
+  const arr = extractJSON(raw);
+  return arr.map((q, i) => ({
+    id: "q" + i,
+    question: String(q.question || "").trim(),
+    keyPoints: Array.isArray(q.keyPoints) ? q.keyPoints.map(String) : [],
+    modelAnswer: String(q.modelAnswer || "").trim()
+  })).filter(q => q.question);
+}
+
+async function gradeAnswer(q, studentAnswer){
+  const prompt =
+`You are grading a student's active-recall answer against the source material. Be fair but honest — reward correct ideas in the student's own words, do not require exact wording.
+
+QUESTION: ${q.question}
+KEY POINTS THAT SHOULD APPEAR: ${JSON.stringify(q.keyPoints)}
+IDEAL ANSWER: ${q.modelAnswer}
+STUDENT ANSWER: """${studentAnswer}"""
+
+Return ONLY valid JSON, no markdown, no preamble, this exact shape:
+{"verdict":"correct" | "partial" | "incorrect","score": <integer 0-100>,"missing":["the specific point they left out or got wrong"],"feedback":"one or two encouraging but direct sentences"}
+
+If the answer is empty or off-topic, verdict is "incorrect". "missing" lists only what was actually absent or wrong.`;
+  const raw = await callAI(prompt, 2048, true, 0.15);
+  const g = extractJSON(raw);
+  let v = (g.verdict || "").toLowerCase();
+  if(!["correct","partial","incorrect"].includes(v)) v = "partial";
+  return {
+    verdict: v,
+    score: Math.max(0, Math.min(100, parseInt(g.score, 10) || 0)),
+    missing: Array.isArray(g.missing) ? g.missing.map(String).filter(Boolean) : [],
+    feedback: String(g.feedback || "").trim()
+  };
+}
+
+/* ---------- sample notes for instant demo ---------- */
+const SAMPLE = `Database Normalization
+
+Normalization is the process of organizing data in a database to reduce redundancy and improve data integrity. It splits larger tables into smaller related tables linked by relationships.
+
+First Normal Form (1NF): Every attribute holds only atomic (indivisible) values and each record is unique. No repeating groups or arrays are allowed in a column.
+
+Second Normal Form (2NF): The table is in 1NF and every non-key attribute is fully functionally dependent on the whole primary key. This removes partial dependencies, where a non-key attribute depends on only part of a composite primary key.
+
+Third Normal Form (3NF): The table is in 2NF and has no transitive dependencies — no non-key attribute depends on another non-key attribute. Every non-key attribute must depend only on the primary key.
+
+Boyce-Codd Normal Form (BCNF): A stricter form of 3NF. For every functional dependency X -> Y, X must be a superkey. BCNF removes certain anomalies that 3NF cannot.
+
+Benefits: less redundancy, fewer insertion/update/deletion anomalies, better consistency. Trade-off: heavy normalization needs more joins, which can slow reads.`;
+
+/* ---------- helpers ---------- */
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function activeQuestions(){ return state.retryPool ? state.questions.filter(q=>state.retryPool.includes(q.id)) : state.questions; }
+function verdictClass(v){ return v==='correct'?'good':v==='partial'?'partial':'bad'; }
+
+/* ============================================================ RENDER ============================================================ */
+function render(){
+  if(state.screen==='setup') return renderSetup();
+  if(state.screen==='generating') return renderLoading('Reading your notes and writing questions…');
+  if(state.screen==='study') return renderStudy();
+  if(state.screen==='grading') return renderLoading('Checking your answer against your notes…');
+  if(state.screen==='feedback') return renderFeedback();
+  if(state.screen==='results') return renderResults();
+}
+
+function renderSetup(){
+  app.innerHTML = `
+    <section class="card">
+      <p class="eyebrow">The problem</p>
+      <h1 class="lede">Re-reading feels like studying. It isn't.</h1>
+      <p class="sub">You recognise your notes and feel ready — then go blank in the exam. Recall pulls questions out of your own notes, makes you answer from memory, and shows you the exact points you missed.</p>
+
+      <label class="field" for="notes">Paste your notes</label>
+      <textarea id="notes" placeholder="Paste a topic's worth of notes here — a page or two works best.">${esc(state.notes)}</textarea>
+      <div style="margin-top:8px"><button class="btn-text" id="sample">Load sample notes (DBMS normalization)</button></div>
+
+      <div class="row">
+        <div class="ctrl">
+          <small>How many questions?</small>
+          <div class="seg" id="count" role="group" aria-label="Number of questions">
+            <button data-n="4" aria-pressed="${state.count===4}">4</button>
+            <button data-n="5" aria-pressed="${state.count===5}">5</button>
+            <button data-n="6" aria-pressed="${state.count===6}">6</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="go">Generate my questions</button>
+        <span class="hint" id="charhint"></span>
+      </div>
+      ${state.error ? `<div class="err">${esc(state.error)}</div>` : ``}
+    </section>`;
+
+  const ta = document.getElementById('notes');
+  const hint = document.getElementById('charhint');
+  const updHint = ()=>{ const n=ta.value.trim().length; hint.textContent = n ? n+" characters" : ""; };
+  ta.addEventListener('input', ()=>{ state.notes = ta.value; updHint(); });
+  updHint();
+
+  document.getElementById('sample').onclick = ()=>{ state.notes = SAMPLE; state.error=null; render(); };
+  document.querySelectorAll('#count button').forEach(b=>{ b.onclick = ()=>{ state.count = parseInt(b.dataset.n,10); render(); }; });
+  document.getElementById('go').onclick = startGeneration;
+}
+
+function renderLoading(msg){
+  app.innerHTML = `<section class="card"><div class="load"><div class="spin" role="status" aria-label="Working"></div><p>${esc(msg)}</p></div></section>`;
+}
+
+function renderStudy(){
+  const qs = activeQuestions();
+  const q = qs[state.index];
+  const pct = Math.round((state.index / qs.length) * 100);
+  app.innerHTML = `
+    <section class="card">
+      <div class="progress">
+        <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
+        <div class="pcount">Q ${state.index+1} / ${qs.length}</div>
+      </div>
+      <p class="question">${esc(q.question)}</p>
+      <label class="field" for="ans">Your answer, from memory</label>
+      <textarea id="ans" style="min-height:150px" placeholder="Explain it in your own words. Don't scroll back to your notes — that's the point.">${esc(state.answers[q.id]||'')}</textarea>
+      <div class="actions">
+        <button class="btn btn-primary" id="check">Check my answer</button>
+        <span class="hint">No peeking — recall is what builds memory.</span>
+      </div>
+      ${state.gradeError ? `<div class="err">${esc(state.gradeError)}</div>` : ``}
+    </section>`;
+  const ta = document.getElementById('ans');
+  ta.addEventListener('input', ()=>{ state.answers[q.id] = ta.value; });
+  ta.focus();
+  document.getElementById('check').onclick = ()=> checkCurrent(q);
+}
+
+function renderFeedback(){
+  const qs = activeQuestions();
+  const q = qs[state.index];
+  const g = state.grades[q.id];
+  const isLast = state.index === qs.length - 1;
+  const missedHTML = g.missing.length
+    ? `<div class="block"><h4>What you missed</h4><ul class="points missed">${g.missing.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`
+    : `<div class="block"><h4>Nothing missed</h4><ul class="points"><li>You covered the key points.</li></ul></div>`;
+
+  app.innerHTML = `
+    <section class="card">
+      <div class="verdict">
+        <span class="badge ${verdictClass(g.verdict)}">${g.verdict}</span>
+        <span class="score">${g.score}/100 recalled</span>
+      </div>
+      <p class="fb">${esc(g.feedback)}</p>
+
+      <div class="block"><h4>Your answer</h4><div class="yourans">${esc(state.answers[q.id]||'(blank)')}</div></div>
+      ${missedHTML}
+
+      <details class="model"><summary>Show the ideal answer</summary><p>${esc(q.modelAnswer)}</p></details>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="next">${isLast ? 'See my results' : 'Next question'}</button>
+      </div>
+    </section>`;
+  document.getElementById('next').onclick = ()=>{
+    if(isLast){ state.screen='results'; render(); }
+    else { state.index++; state.screen='study'; render(); }
+  };
+}
+
+function renderResults(){
+  const qs = activeQuestions().filter(q => state.grades[q.id]); // graded only
+  const scores = qs.map(q => state.grades[q.id].score);
+  const avg = Math.round(scores.reduce((a,b)=>a+b,0) / (scores.length||1));
+  const weak = qs.filter(q => state.grades[q.id] && state.grades[q.id].verdict !== 'correct').map(q=>q.id);
+
+  const line = avg>=80 ? "Strong recall. This topic is close to exam-ready."
+            : avg>=55 ? "Partly there. The highlighted gaps are where marks leak in exams."
+            : "Mostly recognition, not recall. Worth another pass before you move on.";
+
+  app.innerHTML = `
+    <section class="card">
+      <p class="eyebrow">Session result</p>
+      <div class="scorehero">
+        <div class="bignum">${avg}<span>/100</span></div>
+        <div class="scorelabel">average recall across ${qs.length} questions</div>
+      </div>
+      <p class="sub" style="text-align:center;margin-top:14px">${line}</p>
+
+      <div class="rlist">
+        ${qs.map(q=>{
+          const g = state.grades[q.id];
+          return `<div class="ritem"><span class="dot ${verdictClass(g.verdict)}"></span><span class="q">${esc(q.question)}</span><span class="score">${g.score}</span></div>`;
+        }).join('')}
+      </div>
+
+      <div class="actions">
+        ${weak.length ? `<button class="btn btn-primary" id="retry">Retry the ${weak.length} weak ${weak.length===1?'question':'questions'}</button>` : ``}
+        <button class="btn btn-ghost" id="restart">Start a new session</button>
+      </div>
+    </section>`;
+
+  if(weak.length){
+    document.getElementById('retry').onclick = ()=>{
+      state.retryPool = weak;
+      weak.forEach(id=>{ delete state.grades[id]; state.answers[id]=''; });
+      state.index = 0; state.screen='study'; render();
+    };
+  }
+  document.getElementById('restart').onclick = ()=>{
+    Object.assign(state, { screen:'setup', questions:[], index:0, answers:{}, grades:{}, error:null, retryPool:null, gradeError:null });
+    render();
+  };
+}
+
+/* ============================================================ FLOW ============================================================ */
+async function startGeneration(){
+  if(state.notes.trim().length < 80){
+    state.error = "Add a bit more — paste at least a short section of notes so the questions have something to work with.";
+    return render();
+  }
+  state.error = null; state.screen='generating'; render();
+  try{
+    const qs = await generateQuestions();
+    if(!qs.length) throw new Error("Couldn't build questions from that. Try notes with a bit more explanation.");
+    state.questions = qs; state.retryPool=null; state.index=0; state.answers={}; state.grades={};
+    state.screen='study'; render();
+  }catch(e){
+    state.error = e.message || "Something went wrong generating questions.";
+    state.screen='setup'; render();
+  }
+}
+
+async function checkCurrent(q){
+  const ans = (state.answers[q.id]||'').trim();
+  state.gradeError = null;
+  state.screen='grading'; render();
+  try{
+    state.grades[q.id] = await gradeAnswer(q, ans);
+    state.screen='feedback'; render();
+  }catch(e){
+    // A failed request is NOT a wrong answer. Never write a score here —
+    // doing so would poison the session average with a fake 0. Send the
+    // student back to their answer, intact, and let them retry.
+    state.gradeError = (e.message || 'Grading failed.') + ' Your answer is safe — try again.';
+    state.screen='study'; render();
+  }
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[build]
+  # publish dir holds ONLY the static site.
+  # netlify/functions/ deliberately sits OUTSIDE it, so function
+  # source is never served as a downloadable static asset.
+  publish = "public"
+  functions = "netlify/functions"
