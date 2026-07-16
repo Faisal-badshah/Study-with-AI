@@ -10,16 +10,42 @@ The frontend is one static HTML file. The AI runs inside a Netlify serverless fu
 recall-site/
 ├── netlify.toml                ← config: publish = "public"
 ├── .gitignore
-├── public/                     ← the published site (everything here is public)
-│   └── index.html              ← the app
+├── README.md
+├── public/                     ← the published site (all public)
+│   ├── index.html              ← page shell only
+│   ├── styles.css              ← ALL visual design  (edit this to restyle)
+│   └── app.js                  ← app logic          (edit this to change behaviour)
 └── netlify/
     └── functions/
-        └── ai.js               ← serverless function, holds the key
+        └── ai.js               ← serverless function, holds the API keys
 ```
 
-**Why `public/` exists.** Netlify publishes everything inside the publish directory as downloadable static files. The functions folder is deliberately kept *outside* `public/`, per Netlify's own guidance, so `ai.js` source is never served to visitors. Don't move the functions folder into `public/`.
+**Why `public/` exists.** Netlify publishes everything inside the publish directory as downloadable files. The functions folder is deliberately kept *outside* `public/`, per Netlify's own guidance, so `ai.js` source is never served to visitors. Never move the functions folder into `public/`.
 
-## Providers & failover
+**The three-file split.** `index.html` is a shell — it links the other two and holds no design or logic. Change how it looks: `styles.css` only. Change what it does: `app.js` only. They don't overlap.
+
+## Design — "Neon Shrine" (神社)
+
+Cyberpunk × medieval-anime, grounded in feudal Japanese materials rather than generic sci-fi.
+
+| Token | Value | Job |
+|---|---|---|
+| `--void` / `--panel` | `#0A0E1C` / `#101733` | Indigo (藍) — the dye of feudal Japan. Dark without being a black void. |
+| `--shu` | `#E8433F` | 朱 vermilion — torii/seal. The primary action. |
+| `--kin` | `#D9A441` | 金 gold leaf — scores, and the points you missed. |
+| `--neon` | `#4FE3D2` | The single cyberpunk intrusion. HUD, progress, system labels only. |
+
+**Type:** Shippori Mincho B1 (brush-carved Japanese serif) for questions · Chakra Petch (angular techno) for HUD · Zen Kaku Gothic New for reading.
+
+**Texture:** an asanoha (麻の葉) hemp-leaf lattice, built from a triangular CSS grid — a traditional textile pattern that is already geometric, so it reads as feudal *and* as a wireframe at once.
+
+**Signature — the verdict seal (印).** A hanko stamps each result with a traditional tally kanji: 正 correct · 半 half · 誤 error. It's the one loud element; everything around it stays quiet on purpose.
+
+**Retheme it in one place.** Every colour and font is a CSS variable in the `:root` block at the top of `styles.css`. Change those and the whole app follows — no other file needs touching.
+
+Accessibility is held to WCAG AA: all body, label and button text measures ≥4.5:1 against its background, focus rings are visible, and `prefers-reduced-motion` disables every animation.
+
+## Providers & failover## Providers & failover
 
 The function tries **Gemini** first, then falls back to **Groq**. Two different companies on different hardware, so when Google's free tier is congested, Groq's capacity is unaffected. This is what actually keeps the app up — falling back between Gemini models alone doesn't help, because they share Google's capacity.
 
