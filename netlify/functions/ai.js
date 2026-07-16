@@ -53,15 +53,31 @@ function buildConfig(model, { maxTokens, json, temperature }) {
   return cfg;
 }
 
-function looksLikeModelGone(status, msg) {
+// Netlify's free plan kills a synchronous function at 10s. Every retry and
+// fallback must fit inside that, or the user gets an opaque 502 from Netlify
+// instead of our readable error. Leave ~1.5s of margin.
+const DEADLINE_MS = 8500;
+
+function classify(status, msg) {
   const m = (msg || "").toLowerCase();
-  return (
-    status === 404 ||
-    m.includes("not found") ||
-    m.includes("no longer available") ||
-    m.includes("is not supported")
-  );
+
+  // Model retired or closed to this key. Another model may work — move on now.
+  if (status === 404 || m.includes("not found") || m.includes("no longer available") || m.includes("is not supported"))
+    return "next-model";
+
+  // Google capacity, not us. Retrying the SAME model can work, and a different
+  // model has its own capacity pool — so retry briefly, then fall through.
+  if (status === 503 || status === 500 || m.includes("high demand") || m.includes("overloaded"))
+    return "retry-then-next";
+
+  // Rate limits are per-model, so another model may still have headroom.
+  if (status === 429) return "next-model";
+
+  // Bad key, bad request, blocked content: retrying changes nothing.
+  return "fatal";
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function listModels(key) {
   const r = await fetch(`${GEMINI_ROOT}/models`, { headers: { "x-goog-api-key": key } });
@@ -109,54 +125,73 @@ exports.handler = async (event) => {
     ? Math.min(Math.max(payload.temperature, 0), 1)
     : undefined;
 
+  const started = Date.now();
+  const timeLeft = () => DEADLINE_MS - (Date.now() - started);
   const tried = [];
   let lastErr = "No models configured.";
-  let lastStatus = 500;
+  let lastStatus = 503;
 
   for (const model of MODELS) {
     const generationConfig = buildConfig(model, { maxTokens, json: payload.json, temperature });
+    const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig });
 
-    let r, data;
-    try {
-      r = await fetch(`${GEMINI_ROOT}/models/${model}:generateContent`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": key, // header, not query param: keys in URLs land in logs
-        },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig }),
-      });
-      data = await r.json();
-    } catch (e) {
-      return fail(500, "Request to Gemini failed: " + (e.message || "unknown"));
-    }
+    // Up to 2 attempts per model, but only while the clock allows.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      if (timeLeft() < 1500) {
+        return fail(503, "Gemini is busy and we ran out of time to retry. Press the button again — this is usually temporary.", { tried });
+      }
 
-    if (!r.ok) {
+      let r, data;
+      try {
+        r = await fetch(`${GEMINI_ROOT}/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body,
+          signal: AbortSignal.timeout(Math.max(timeLeft() - 500, 1000)),
+        });
+        data = await r.json();
+      } catch (e) {
+        // Aborted / network blip: treat like a transient failure.
+        lastErr = e.name === "TimeoutError" ? "Gemini took too long to respond." : (e.message || "network error");
+        lastStatus = 504;
+        tried.push(`${model} (attempt ${attempt}): ${lastErr}`);
+        break; // move to the next model
+      }
+
+      if (r.ok) {
+        const cand = data?.candidates?.[0];
+        const finish = cand?.finishReason;
+        const text = (cand?.content?.parts || []).map((p) => p.text || "").join("");
+
+        if (finish === "MAX_TOKENS")
+          return fail(502, "The response was cut off before it finished (token limit). Try fewer questions or shorter notes.");
+        if (finish === "SAFETY" || finish === "PROHIBITED_CONTENT")
+          return fail(400, "Gemini blocked that content. Try different notes.");
+        if (!text)
+          return fail(502, `Gemini returned no text (${finish || "no output"}). Try again.`);
+
+        return { statusCode: 200, headers: JSON_HEADERS, body: JSON.stringify({ text, model }) };
+      }
+
       const msg = data?.error?.message || `Gemini error (status ${r.status}).`;
+      const action = classify(r.status, msg);
       lastErr = msg; lastStatus = r.status;
-      tried.push(`${model}: ${msg.slice(0, 90)}`);
+      tried.push(`${model} (attempt ${attempt}): ${String(r.status)} ${msg.slice(0, 70)}`);
 
-      // Model retired or closed to this key -> try the next one.
-      if (looksLikeModelGone(r.status, msg)) continue;
-      // Rate limit / bad key / anything else: don't burn the fallbacks.
-      if (r.status === 429) return fail(429, "Gemini rate limit reached. Wait about a minute and try again.");
-      return fail(r.status, msg);
+      if (action === "fatal") return fail(r.status, msg, { model });
+      if (action === "next-model") break;
+
+      // retry-then-next: one short backoff, then give up on this model.
+      if (attempt === 1 && timeLeft() > 2500) { await sleep(600); continue; }
+      break;
     }
-
-    const cand = data?.candidates?.[0];
-    const finish = cand?.finishReason;
-    const text = (cand?.content?.parts || []).map((p) => p.text || "").join("");
-
-    if (finish === "MAX_TOKENS")
-      return fail(502, "The response was cut off before it finished (token limit). Try fewer questions or shorter notes.");
-    if (finish === "SAFETY" || finish === "PROHIBITED_CONTENT")
-      return fail(400, "Gemini blocked that content. Try different notes.");
-    if (!text)
-      return fail(502, `Gemini returned no text (${finish || "no output"}). Try again.`);
-
-    return { statusCode: 200, headers: JSON_HEADERS, body: JSON.stringify({ text, model }) };
   }
 
-  // Every model failed as unavailable — tell the user how to find a live one.
-  return fail(lastStatus, `No configured model is available to your API key. Last error: ${lastErr} — open /.netlify/functions/ai in your browser to see which models your key can use, then edit MODELS in netlify/functions/ai.js.`, { tried });
+  return fail(
+    lastStatus === 429 ? 429 : 503,
+    lastStatus === 429
+      ? "All models hit their rate limit. Wait about a minute and try again."
+      : `Every model was busy or unavailable just now. This is Google's capacity, not your setup — press the button again. Last error: ${lastErr}`,
+    { tried }
+  );
 };

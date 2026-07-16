@@ -50,6 +50,12 @@ Open the localhost URL it prints. `.env` is gitignored, so the key stays out of 
 
 > **Do not just double-click `public/index.html`.** Opening it as a plain file gives you no server for the function, so "Generate" will fail. Always use `netlify dev` or the deployed URL.
 
+## If you get "high demand" / 503
+
+That is Google's capacity, not your setup. The function already handles it: it retries the model once, then falls through to the next model in `MODELS` (each model has its own capacity pool). If every model is busy it returns a plain-English message — press the button again.
+
+If `gemini-3.5-flash` is busy often, move `gemini-3.1-flash-lite` to the **front** of the `MODELS` array. Lite generally has more headroom and higher free-tier limits, at slightly lower quality.
+
 ## If you get "model is no longer available"
 
 Google closes older models to **new** API keys, so a model name that works in a tutorial may 404 for you. Two things handle this:
@@ -77,8 +83,17 @@ The function builds its request differently per model family, because Gemini cha
 
 **Pro models** cannot disable thinking at all, and are no longer on the free tier.
 
+## The 10-second budget (important)
+
+Netlify's free and Personal plans kill a synchronous function at **10 seconds**. Everything the function does — retries, fallbacks, and Gemini's own thinking time — must fit inside that, or Netlify returns an opaque platform error instead of a useful one.
+
+The function is therefore deadline-aware: it tracks elapsed time, aborts a slow Gemini call before the ceiling, and stops retrying when the clock runs low. Worst case (every model busy, every retry used) it returns in roughly 2 seconds; a hung Gemini returns at about 8 seconds. Both land safely under 10.
+
+If you ever raise `MODELS` to a long list or add more retries, re-check this. Pro plan raises the ceiling to 26s; the free plan cannot.
+
 ## Known design choices
 
 - **Grading requests a low temperature (0.15)** for consistent scores. This applies on Gemini 2.5-class models; on Gemini 3.x it is deliberately omitted per Google's guidance, and thinking-mode reasoning does the stabilising instead.
 - **A failed AI request never records a score.** It returns you to your answer with an error, so a network blip can't fake a 0/100 in your results.
 - **The function is same-origin only** (no CORS headers) so other sites can't use your endpoint as a free Gemini proxy on your quota.
+- **Errors are classified, not blanket-retried.** A bad key fails instantly (retrying can't fix it). Capacity errors retry then fall through. Rate limits jump straight to the next model, since limits are per-model. This keeps the 10s budget for failures that retrying can actually solve.
