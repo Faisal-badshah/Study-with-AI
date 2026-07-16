@@ -19,11 +19,25 @@ recall-site/
 
 **Why `public/` exists.** Netlify publishes everything inside the publish directory as downloadable static files. The functions folder is deliberately kept *outside* `public/`, per Netlify's own guidance, so `ai.js` source is never served to visitors. Don't move the functions folder into `public/`.
 
+## Providers & failover
+
+The function tries **Gemini** first, then falls back to **Groq**. Two different companies on different hardware, so when Google's free tier is congested, Groq's capacity is unaffected. This is what actually keeps the app up — falling back between Gemini models alone doesn't help, because they share Google's capacity.
+
+Groq is **optional**. Without `GROQ_API_KEY` the app still works; it just has no safety net when Google is busy. Strongly recommended before any live demo.
+
 ## Step 1 — Get a free Gemini API key
 
 1. Go to https://aistudio.google.com/apikey
 2. Sign in with a Google account → **Create API key**. No credit card needed.
 3. Copy the key.
+
+## Step 1b — Get a free Groq key (recommended)
+
+1. Go to https://console.groq.com/keys
+2. Sign up with Google/GitHub. **No credit card.**
+3. Create a key, copy it.
+
+Add it as `GROQ_API_KEY` alongside your Gemini key in step 2.
 
 ## Step 2 — Deploy to Netlify
 
@@ -31,8 +45,8 @@ recall-site/
 2. https://app.netlify.com → **Add new site → Import an existing project** → pick the repo.
 3. Build settings: leave the build command empty. `netlify.toml` already sets publish = `public` and functions = `netlify/functions`.
 4. After the first deploy: **Site settings → Environment variables → Add a variable**
-   - Key: `GEMINI_API_KEY`
-   - Value: *(paste your key)*
+   - `GEMINI_API_KEY` = your Gemini key
+   - `GROQ_API_KEY` = your Groq key *(optional but recommended)*
 5. **Deploys → Trigger deploy → Deploy site** — the function only picks up the key on a fresh build.
 
 Open your site URL → **Load sample notes → Generate**.
@@ -52,9 +66,9 @@ Open the localhost URL it prints. `.env` is gitignored, so the key stays out of 
 
 ## If you get "high demand" / 503
 
-That is Google's capacity, not your setup. The function already handles it: it retries the model once, then falls through to the next model in `MODELS` (each model has its own capacity pool). If every model is busy it returns a plain-English message — press the button again.
+That is the provider's capacity, not your setup. The function retries the model once, moves through Gemini's models, then switches to Groq entirely. You only see an error if **both companies** are busy at the same moment — far rarer than one.
 
-If `gemini-3.5-flash` is busy often, move `gemini-3.1-flash-lite` to the **front** of the `MODELS` array. Lite generally has more headroom and higher free-tier limits, at slightly lower quality.
+If you see this often and haven't added `GROQ_API_KEY`, add it. That is the fix.
 
 ## If you get "model is no longer available"
 
@@ -70,9 +84,9 @@ Google closes older models to **new** API keys, so a model name that works in a 
 - A `429` means you hit a rate limit. Wait a minute and retry.
 - On the free tier, Google may use prompts to improve its models. Don't send anything private through it.
 
-## Changing the model
+## Changing models
 
-Edit the `MODELS` array in `netlify/functions/ai.js`. Check the diagnostic endpoint first to see what your key supports.
+Edit the `models` array inside `PROVIDERS` in `netlify/functions/ai.js`. Check the diagnostic endpoint (`GET /.netlify/functions/ai`) first — it lists what each of your keys can actually use. Model IDs churn on every provider; that endpoint is the ground truth.
 
 The function builds its request differently per model family, because Gemini changed the API:
 
@@ -96,4 +110,5 @@ If you ever raise `MODELS` to a long list or add more retries, re-check this. Pr
 - **Grading requests a low temperature (0.15)** for consistent scores. This applies on Gemini 2.5-class models; on Gemini 3.x it is deliberately omitted per Google's guidance, and thinking-mode reasoning does the stabilising instead.
 - **A failed AI request never records a score.** It returns you to your answer with an error, so a network blip can't fake a 0/100 in your results.
 - **The function is same-origin only** (no CORS headers) so other sites can't use your endpoint as a free Gemini proxy on your quota.
+- **Providers return different JSON shapes.** Gemini can return a bare array; Groq's JSON mode forces a top-level object, so an array arrives wrapped as `{"questions":[...]}`. `asArray()` in the frontend accepts either.
 - **Errors are classified, not blanket-retried.** A bad key fails instantly (retrying can't fix it). Capacity errors retry then fall through. Rate limits jump straight to the next model, since limits are per-model. This keeps the 10s budget for failures that retrying can actually solve.

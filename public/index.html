@@ -222,6 +222,18 @@ function extractJSON(text){
   return JSON.parse(t.slice(start, end + 1));
 }
 
+/* Providers disagree on shape. Gemini can return a bare JSON array; Groq's
+   JSON mode forces a top-level OBJECT, so an array request comes back wrapped
+   as {"questions":[...]}. Accept either rather than crashing on .map(). */
+function asArray(parsed){
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object"){
+    const arr = Object.values(parsed).find(v => Array.isArray(v));
+    if (arr) return arr;
+  }
+  throw new Error("The model didn't return a list of questions. Try again.");
+}
+
 /* ---------- AI tasks ---------- */
 async function generateQuestions(){
   const prompt =
@@ -235,7 +247,7 @@ Keep keyPoints to 2-4 short phrases each. Base everything strictly on the notes.
 NOTES:
 """${state.notes}"""`;
   const raw = await callAI(prompt, 8192, true, 0.7);
-  const arr = extractJSON(raw);
+  const arr = asArray(extractJSON(raw));
   return arr.map((q, i) => ({
     id: "q" + i,
     question: String(q.question || "").trim(),
